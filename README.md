@@ -5,7 +5,7 @@ Um placar de **Truco Paulista** para usar no celular durante o jogo. Ele marca o
 O visual é o de uma mesa de bar: feltro verde, o placar em cartas de baralho e palitos de fósforo que acendem a cada ponto, do jeito que se conta truco na mesa.
 
 <p align="center">
-  <img src="docs/screenshots/placar.jpg" alt="Placar com João 7 a 4 Felipe, palitos de fósforo acesos e troféus no rodapé" width="240">
+  <img src="docs/screenshots/placar.jpg" alt="Placar com Nós 7 a 4 Eles, palitos de fósforo acesos e troféus no rodapé" width="240">
   &nbsp;
   <img src="docs/screenshots/truco.jpg" alt="Mão trucada valendo 6 pontos, botões das equipes mostrando +6 e o botão pedindo Nove!" width="240">
 </p>
@@ -103,7 +103,7 @@ Antes de fazer o site, pesquisamos como funciona a contagem do Truco Paulista:
 O placar reconhece essas duas situações sozinho e muda o botão de truco.
 
 <p align="center">
-  <img src="docs/screenshots/mao-de-onze.jpg" alt="Mão de onze: João com 11 em vermelho, botões mostrando +3 e truco bloqueado" width="260">
+  <img src="docs/screenshots/mao-de-onze.jpg" alt="Mão de onze: Nós com 11 em vermelho, botões mostrando +3 e truco bloqueado" width="260">
 </p>
 
 **Mão de onze**: quando **uma** equipe tem 11 pontos.
@@ -125,10 +125,10 @@ O placar reconhece essas duas situações sozinho e muda o botão de truco.
 ## Vitórias e troféus
 
 <p align="center">
-  <img src="docs/screenshots/vitoria.jpg" alt="Carta de vitória: João venceu, placar final 12 a 8" width="260">
+  <img src="docs/screenshots/vitoria.jpg" alt="Carta de vitória da equipe Nós, fim de partida 12 a 8" width="260">
 </p>
 
-- Quando uma equipe chega a **12**, aparece uma carta com o nome dela e o placar final, e ela **ganha um troféu** automaticamente.
+- Quando uma equipe chega a **12**, aparece uma carta com o nome dela e o placar de fim de partida, e ela **ganha um troféu** automaticamente.
 - Toque em **Nova partida** (ou aperte Esc) para zerar os pontos e começar a próxima. O contador "Partida N" sobe.
 - Os troféus podem ser ajustados à mão: **toque no troféu** para somar uma vitória, ou no **−** ao lado para tirar uma. É útil para continuar uma série que começou em outro lugar.
 

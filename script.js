@@ -182,8 +182,8 @@ function celebrateTrophy(team) {
 
 function showWin(team) {
   const other = team === 0 ? 1 : 0;
-  els.winTitle.textContent = `${teamName(team)} venceu!`;
-  els.winScore.textContent = `Placar final: ${state.scores[team]} a ${state.scores[other]}`;
+  els.winTitle.textContent = teamName(team);
+  els.winScore.textContent = `Fim de partida: ${state.scores[team]} a ${state.scores[other]}`;
   celebrateTrophy(team);
   if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
   els.dialog.showModal();
@@ -240,8 +240,8 @@ function render() {
     els.truco.disabled = true;
     els.trucoLabel.textContent = "Mão de onze";
     els.status.textContent = state.hand === 1
-      ? `${teamName(sit.team)} correu: a mão vale 1 ponto`
-      : `${teamName(sit.team)} decide se joga: vale 3, sem truco`;
+      ? "Correram: a mão vale 1 ponto"
+      : `Mão de onze para ${teamName(sit.team)}: vale 3, sem truco`;
   } else {
     els.truco.disabled = state.hand >= TARGET;
     els.trucoLabel.textContent = state.hand >= TARGET ? "Valendo 12" : CALLS[state.hand];
