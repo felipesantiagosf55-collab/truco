@@ -235,13 +235,13 @@ function render() {
   if (sit.kind === "ferro") {
     els.truco.disabled = true;
     els.trucoLabel.textContent = "Mão de ferro";
-    els.status.textContent = "Os dois com 11: vale 1 ponto e não tem truco";
+    els.status.textContent = "Os dois com 11: vale 1, sem truco";
   } else if (sit.kind === "onze") {
     els.truco.disabled = true;
     els.trucoLabel.textContent = "Mão de onze";
     els.status.textContent = state.hand === 1
       ? `${teamName(sit.team)} correu: a mão vale 1 ponto`
-      : `${teamName(sit.team)} decide se joga. Vale 3 pontos, sem truco`;
+      : `${teamName(sit.team)} decide se joga: vale 3, sem truco`;
   } else {
     els.truco.disabled = state.hand >= TARGET;
     els.trucoLabel.textContent = state.hand >= TARGET ? "Valendo 12" : CALLS[state.hand];
