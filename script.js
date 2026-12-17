@@ -32,6 +32,9 @@ const els = {
   winTitle: $("winTitle"),
   winScore: $("winScore"),
   nextGame: $("nextGameBtn"),
+  awake: $("awakeBtn"),
+  install: $("installBtn"),
+  toast: $("toast"),
 };
 
 const defaultState = () => ({
@@ -302,6 +305,114 @@ els.names.forEach((input, i) => {
   });
 });
 
+/* ---------- Tela sempre acesa (Screen Wake Lock) ---------- */
+// Impede que o celular escureça ou apague a tela durante o jogo.
+// Só funciona em HTTPS ou localhost; abrindo o arquivo direto (file://) o botão some.
+
+const AWAKE_KEY = "marcador-truco-tela-acesa";
+const wakeSupported = "wakeLock" in navigator;
+let awakeWanted = localStorage.getItem(AWAKE_KEY) !== "0";
+let wakeLock = null;
+
+async function requestWake() {
+  if (!wakeSupported || !awakeWanted || document.visibilityState !== "visible") return false;
+  if (wakeLock) return true;
+  try {
+    wakeLock = await navigator.wakeLock.request("screen");
+    wakeLock.addEventListener("release", () => { wakeLock = null; });
+    return true;
+  } catch (_) {
+    // Bateria fraca ou economia de energia podem recusar; tenta de novo no próximo toque.
+    wakeLock = null;
+    return false;
+  }
+}
+
+function releaseWake() {
+  if (wakeLock) wakeLock.release();
+  wakeLock = null;
+}
+
+function renderAwake() {
+  els.awake.hidden = !wakeSupported;
+  els.awake.setAttribute("aria-pressed", String(awakeWanted));
+  els.awake.title = awakeWanted ? "Tela sempre acesa: ligado" : "Tela sempre acesa: desligado";
+}
+
+let toastTimer;
+function showToast(text, ms = 2600) {
+  els.toast.textContent = text;
+  els.toast.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => els.toast.classList.remove("show"), ms);
+}
+
+els.awake.addEventListener("click", async () => {
+  awakeWanted = !awakeWanted;
+  localStorage.setItem(AWAKE_KEY, awakeWanted ? "1" : "0");
+  renderAwake();
+  if (!awakeWanted) {
+    releaseWake();
+    showToast("A tela pode apagar normalmente");
+    return;
+  }
+  const ok = await requestWake();
+  showToast(ok
+    ? "A tela vai ficar sempre acesa"
+    : "O navegador não deixou manter a tela acesa. Desligue a economia de bateria e tente de novo");
+});
+
+// O sistema solta o bloqueio quando a aba some; pega de volta ao voltar.
+document.addEventListener("visibilitychange", requestWake);
+// Alguns celulares só liberam o bloqueio depois de um toque na página.
+document.addEventListener("pointerdown", requestWake);
+
+// Sem pinça para dar zoom no iPhone (o Safari ignora user-scalable=no).
+document.addEventListener("gesturestart", (e) => e.preventDefault());
+
+/* ---------- App instalável (PWA) ---------- */
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => { /* sem app offline, o site segue normal */ });
+  });
+}
+
+const isInstalled = () =>
+  window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+// iPhone e iPad não têm botão de instalar automático: a instalação é pelo menu Compartilhar.
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+let installPrompt = null;
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  els.install.hidden = false;
+});
+
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  els.install.hidden = true;
+  showToast("App instalado! Procure o ícone Truco na tela inicial", 4000);
+});
+
+els.install.addEventListener("click", async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === "accepted") els.install.hidden = true;
+    installPrompt = null;
+    return;
+  }
+  showToast("Para instalar: toque em Compartilhar e depois em Adicionar à Tela de Início", 6000);
+});
+
+if (isIOS && !isInstalled()) els.install.hidden = false;
+
 buildTallies();
 render();
+renderAwake();
+requestWake();
 if (state.pendingWin !== null) showWin(state.pendingWin);
