@@ -4,7 +4,16 @@
 // Mão de ferro: as duas com 11, vale 1 e não se pede truco.
 
 const STORAGE_KEY = "marcador-truco-v1";
-const TARGET = 12;
+const UNDO_KEY = "marcador-truco-desfazer";
+const UNDO_LIMIT = 100;
+const LOG_LIMIT = 100;
+const HOLD_MS = 600; // tempo segurando o troféu para somar uma vitória
+
+const TARGET = 12;        // pontos para fechar a partida
+const LAST = TARGET - 1;  // a um ponto do fim: mão de onze
+const MAX_HAND = 12;      // maior valor que uma mão pode ter
+const LAST_LABEL = LAST === 11 ? "Mão de onze" : `Mão de ${LAST}`;
+const HAND_NAMES = { 1: "Mão simples", 3: "Truco", 6: "Seis", 9: "Nove", 12: "Doze" };
 const CALLS = { 1: "Truco!", 3: "Seis!", 6: "Nove!", 9: "Doze!" };
 
 const $ = (id) => document.getElementById(id);
@@ -23,6 +32,20 @@ const els = {
   truco: $("trucoBtn"),
   trucoLabel: $("trucoLabel"),
   cancel: $("cancelBtn"),
+  runBtns: document.querySelectorAll("[data-run]"),
+  runNames: [$("runName0"), $("runName1")],
+  dealerBtn: $("dealerBtn"),
+  dealerName: $("dealerName"),
+  dealerDialog: $("dealerDialog"),
+  dealerClose: $("dealerCloseBtn"),
+  seats: $("seats"),
+  countBtns: document.querySelectorAll("[data-count]"),
+  logBtn: $("logBtn"),
+  logDialog: $("logDialog"),
+  logTitle: $("logTitle"),
+  logList: $("logList"),
+  logEmpty: $("logEmpty"),
+  logClose: $("logCloseBtn"),
   status: $("handStatus"),
   ladder: $("ladder"),
   series: $("series"),
@@ -44,10 +67,13 @@ const defaultState = () => ({
   hand: 1,
   game: 1,
   pendingWin: null, // índice da equipe que fechou 12 e ainda não começou nova partida
+  players: { count: 4, names: ["", "", "", "", "", ""] }, // na ordem da mesa, uma equipe de cada vez
+  dealer: 0,        // lugar de quem embaralha esta mão
+  log: [],          // lances da partida atual: { team, points, what, scores }
 });
 
 let state = load();
-let history = [];
+let history = loadHistory();
 
 function load() {
   try {
@@ -61,39 +87,95 @@ function save() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
+function loadHistory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(UNDO_KEY));
+    if (Array.isArray(saved)) return saved.filter((s) => typeof s === "string");
+  } catch (_) { /* histórico corrompido: começa vazio */ }
+  return [];
+}
+
+function saveHistory() {
+  try {
+    localStorage.setItem(UNDO_KEY, JSON.stringify(history));
+  } catch (_) { /* sem espaço: o desfazer segue valendo até fechar a página */ }
+}
+
 function snapshot() {
   history.push(JSON.stringify(state));
-  if (history.length > 100) history.shift();
+  if (history.length > UNDO_LIMIT) history.shift();
 }
 
 /* ---------- Regras ---------- */
 
 function situation() {
   const [a, b] = state.scores;
-  if (a === 11 && b === 11) return { kind: "ferro", base: 1 };
-  if (a === 11 || b === 11) return { kind: "onze", base: 3, team: a === 11 ? 0 : 1 };
+  if (a === LAST && b === LAST) return { kind: "ferro", base: 1 };
+  if (a === LAST || b === LAST) return { kind: "onze", base: 3, team: a === LAST ? 0 : 1 };
   return { kind: "normal", base: 1 };
+}
+
+// Quanto a mão valia antes do último pedido: é o que leva quem pediu, se o outro correr.
+function previousHand(hand) {
+  return hand <= 3 ? 1 : hand - 3;
+}
+
+function handName() {
+  const { kind } = situation();
+  if (kind === "ferro") return "Mão de ferro";
+  if (kind === "onze") return LAST_LABEL;
+  return HAND_NAMES[state.hand];
 }
 
 function teamName(i) {
   return state.names[i].trim() || `Equipe ${i + 1}`;
 }
 
+// Lugares pares são da equipe 1 e ímpares da equipe 2. Sem nome, usa o da equipe.
+function defaultPlayerName(seat) {
+  const team = teamName(seat % 2);
+  return state.players.count === 2 ? team : `${team} ${Math.floor(seat / 2) + 1}`;
+}
+
+function playerName(seat) {
+  return state.players.names[seat].trim() || defaultPlayerName(seat);
+}
+
 /* ---------- Ações ---------- */
 
 function addPoints(team) {
+  award(team, state.hand, handName());
+}
+
+// A equipe "runner" correu: a outra leva o valor de antes do pedido.
+function runAway(runner) {
+  const sit = situation();
+  const winner = runner === 0 ? 1 : 0;
+  if (sit.kind === "onze" && sit.team === runner) {
+    award(winner, 1, `Correram da ${LAST_LABEL.toLowerCase()}`);
+  } else if (sit.kind === "normal" && state.hand > 1) {
+    award(winner, previousHand(state.hand), `Correram do ${HAND_NAMES[state.hand].toLowerCase()}`);
+  }
+}
+
+function logEntry(team, points, what) {
+  state.log.push({ team, points, what, scores: [...state.scores] });
+  if (state.log.length > LOG_LIMIT) state.log.shift();
+}
+
+function award(team, points, what) {
   if (state.pendingWin !== null) return;
   snapshot();
-  const before = state.scores[team];
-  state.scores[team] = Math.min(TARGET, before + state.hand);
+  state.scores[team] = Math.min(TARGET, state.scores[team] + points);
+  logEntry(team, points, what);
   state.hand = situation().base;
+  state.dealer = (state.dealer + 1) % state.players.count;
   bump(team);
 
   if (state.scores[team] >= TARGET) {
     state.wins[team] += 1;
     state.pendingWin = team;
-    render();
-    save();
+    commit();
     showWin(team);
     return;
   }
@@ -104,6 +186,7 @@ function subPoint(team) {
   if (state.scores[team] === 0) return;
   snapshot();
   state.scores[team] -= 1;
+  logEntry(team, -1, "Correção");
   state.hand = situation().base;
   bump(team);
   commit();
@@ -111,7 +194,7 @@ function subPoint(team) {
 
 function raiseHand() {
   const sit = situation();
-  if (sit.kind !== "normal" || state.hand >= TARGET) return;
+  if (sit.kind !== "normal" || state.hand >= MAX_HAND) return;
   snapshot();
   state.hand = state.hand === 1 ? 3 : state.hand + 3;
   els.truco.classList.remove("shout");
@@ -123,7 +206,6 @@ function raiseHand() {
 
 function cancelHand() {
   snapshot();
-  // Na mão de onze, "Correram" faz a mão valer 1 para o adversário.
   state.hand = 1;
   commit();
 }
@@ -139,6 +221,7 @@ function changeWins(team, delta) {
 function startNextGame() {
   if (state.pendingWin === null) return;
   state.scores = [0, 0];
+  state.log = [];
   state.hand = 1;
   state.game += 1;
   state.pendingWin = null;
@@ -149,6 +232,7 @@ function resetGame() {
   if (!confirm("Zerar os pontos desta partida? Os troféus continuam.")) return;
   snapshot();
   state.scores = [0, 0];
+  state.log = [];
   state.hand = 1;
   state.pendingWin = null;
   commit();
@@ -157,13 +241,31 @@ function resetGame() {
 function undo() {
   const prev = history.pop();
   if (!prev) return;
-  state = JSON.parse(prev);
+  // Nomes e jogadores não fazem parte do desfazer: ficam como estão agora.
+  const { names, players } = state;
+  state = { ...defaultState(), ...JSON.parse(prev), names, players };
+  state.dealer %= players.count;
   if (els.dialog.open && state.pendingWin === null) els.dialog.close("undo");
   commit();
 }
 
+function setDealer(seat) {
+  if (seat === state.dealer) return;
+  snapshot();
+  state.dealer = seat;
+  commit();
+}
+
+function setPlayerCount(count) {
+  state.players.count = count;
+  state.dealer %= count;
+  commit();
+  buildSeats();
+}
+
 function commit() {
   save();
+  saveHistory();
   render();
 }
 
@@ -192,6 +294,91 @@ function showWin(team) {
   els.dialog.showModal();
 }
 
+function buildSeats() {
+  const rows = [];
+  for (let seat = 0; seat < state.players.count; seat++) {
+    const li = document.createElement("li");
+    const mark = document.createElement("button");
+    mark.type = "button";
+    mark.className = "seat-mark";
+    mark.textContent = "♣";
+    mark.addEventListener("click", () => setDealer(seat));
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "seat-name";
+    input.maxLength = 14;
+    input.spellcheck = false;
+    input.value = state.players.names[seat];
+    input.placeholder = defaultPlayerName(seat);
+    input.setAttribute("aria-label", `Nome do jogador ${seat + 1}, equipe ${teamName(seat % 2)}`);
+    input.addEventListener("input", () => {
+      state.players.names[seat] = input.value;
+      save();
+      renderDealer();
+    });
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
+
+    const team = document.createElement("span");
+    team.className = "seat-team";
+    team.textContent = teamName(seat % 2);
+
+    li.append(mark, input, team);
+    rows.push(li);
+  }
+  els.seats.replaceChildren(...rows);
+  renderDealer();
+}
+
+function showDealer() {
+  buildSeats();
+  els.dealerDialog.showModal();
+}
+
+let shownDealer = null;
+function renderDealer() {
+  const name = playerName(state.dealer);
+  els.dealerName.textContent = name;
+  els.dealerBtn.setAttribute("aria-label", `Embaralha: ${name}. Toque para mudar.`);
+  if (shownDealer !== null && shownDealer !== state.dealer) {
+    els.dealerBtn.classList.remove("passed-on");
+    void els.dealerBtn.offsetWidth;
+    els.dealerBtn.classList.add("passed-on");
+  }
+  shownDealer = state.dealer;
+
+  [...els.seats.children].forEach((li, seat) => {
+    const mark = li.querySelector(".seat-mark");
+    mark.setAttribute("aria-pressed", String(seat === state.dealer));
+    mark.setAttribute("aria-label", `${playerName(seat)} embaralha agora`);
+  });
+  els.countBtns.forEach((b) => {
+    b.setAttribute("aria-pressed", String(Number(b.dataset.count) === state.players.count));
+  });
+}
+
+function showLog() {
+  els.logTitle.textContent = `Histórico da partida ${state.game}`;
+  els.logEmpty.hidden = state.log.length > 0;
+  els.logList.replaceChildren(...[...state.log].reverse().map((entry) => {
+    const li = document.createElement("li");
+    const add = (cls, text) => {
+      const span = document.createElement("span");
+      span.className = cls;
+      span.textContent = text;
+      li.appendChild(span);
+    };
+    add("log-points", entry.points > 0 ? `+${entry.points}` : `−${-entry.points}`);
+    add("log-team", teamName(entry.team));
+    add("log-what", entry.what);
+    add("log-score", `${entry.scores[0]} a ${entry.scores[1]}`);
+    li.classList.toggle("is-fix", entry.points < 0);
+    return li;
+  }));
+  els.logDialog.showModal();
+  els.logList.scrollTop = 0;
+}
+
 /* ---------- Desenho ---------- */
 
 function buildTallies() {
@@ -203,6 +390,7 @@ function buildTallies() {
       t.appendChild(m);
     }
   });
+  document.querySelectorAll(".win-target").forEach((el) => { el.textContent = TARGET; });
 }
 
 function render() {
@@ -211,14 +399,15 @@ function render() {
   state.names.forEach((n, i) => {
     if (document.activeElement !== els.names[i]) els.names[i].value = n;
     els.winNames[i].textContent = teamName(i);
+    els.runNames[i].textContent = teamName(i);
     els.addBtns[i].setAttribute("aria-label", `Dar ${state.hand} ${state.hand === 1 ? "ponto" : "pontos"} para ${teamName(i)}`);
     els.subBtns[i].setAttribute("aria-label", `Tirar 1 ponto de ${teamName(i)}`);
-    els.trophyBtns[i].setAttribute("aria-label", `${teamName(i)}: ${state.wins[i]} vitórias. Toque para adicionar uma.`);
+    els.trophyBtns[i].setAttribute("aria-label", `${teamName(i)}: ${state.wins[i]} vitórias. Segure para adicionar uma.`);
   });
 
   state.scores.forEach((s, i) => {
     els.scores[i].textContent = s;
-    els.teams[i].classList.toggle("is-eleven", s === 11);
+    els.teams[i].classList.toggle("is-eleven", s === LAST);
     [...els.tallies[i].children].forEach((m, k) => m.classList.toggle("lit", k < s));
     els.subBtns[i].disabled = s === 0;
   });
@@ -238,31 +427,34 @@ function render() {
   if (sit.kind === "ferro") {
     els.truco.disabled = true;
     els.trucoLabel.textContent = "Mão de ferro";
-    els.status.textContent = "Os dois com 11: vale 1, sem truco";
+    els.status.textContent = `Os dois com ${LAST}: vale 1, sem truco`;
   } else if (sit.kind === "onze") {
     els.truco.disabled = true;
-    els.trucoLabel.textContent = "Mão de onze";
-    els.status.textContent = state.hand === 1
-      ? "Correram: a mão vale 1 ponto"
-      : `Mão de onze para ${teamName(sit.team)}: vale 3, sem truco`;
+    els.trucoLabel.textContent = LAST_LABEL;
+    els.status.textContent = `${teamName(sit.team)} com ${LAST}: vale 3, sem truco`;
   } else {
-    els.truco.disabled = state.hand >= TARGET;
-    els.trucoLabel.textContent = state.hand >= TARGET ? "Valendo 12" : CALLS[state.hand];
+    els.truco.disabled = state.hand >= MAX_HAND;
+    els.trucoLabel.textContent = state.hand >= MAX_HAND ? `Valendo ${MAX_HAND}` : CALLS[state.hand];
     els.status.textContent = state.hand === 1
       ? "Mão valendo 1 ponto"
       : `Trucado! A mão vale ${state.hand} ${plural}`;
   }
 
-  // Botão de voltar / correr
-  if (sit.kind === "onze" && state.hand === 3) {
-    els.cancel.hidden = false;
-    els.cancel.textContent = "Correram (vale 1)";
-  } else if (sit.kind === "normal" && state.hand > 1) {
-    els.cancel.hidden = false;
-    els.cancel.textContent = "Voltar para 1";
-  } else {
-    els.cancel.hidden = true;
-  }
+  // Botões de correr e de voltar: só com a mão trucada.
+  // Na mão de onze, só quem tem 11 pode correr.
+  const raised = sit.kind === "normal" && state.hand > 1;
+  els.cancel.hidden = !raised;
+  els.runBtns.forEach((b, i) => {
+    b.hidden = !(raised || (sit.kind === "onze" && sit.team === i));
+    const other = i === 0 ? 1 : 0;
+    const value = raised ? previousHand(state.hand) : 1;
+    b.setAttribute("aria-label", `Correu: ${teamName(i)}. Dar ${value} ${value === 1 ? "ponto" : "pontos"} para ${teamName(other)}`);
+  });
+
+  // Quem embaralha ocupa o espaço que os botões de correr deixam livre.
+  els.dealerBtn.hidden = raised;
+  els.dealerBtn.dataset.space = sit.kind !== "onze" ? "full" : sit.team === 0 ? "right" : "left";
+  renderDealer();
 
   // Escada 1-3-6-9-12
   els.ladder.querySelectorAll("li").forEach((li) => {
@@ -279,7 +471,37 @@ function render() {
 
 els.addBtns.forEach((b) => b.addEventListener("click", () => addPoints(Number(b.dataset.add))));
 els.subBtns.forEach((b) => b.addEventListener("click", () => subPoint(Number(b.dataset.sub))));
-els.trophyBtns.forEach((b) => b.addEventListener("click", () => changeWins(Number(b.dataset.trophy), 1)));
+els.runBtns.forEach((b) => b.addEventListener("click", () => runAway(Number(b.dataset.run))));
+
+// Somar troféu à mão exige segurar, para um esbarrão não contar como vitória.
+els.trophyBtns.forEach((b) => {
+  const team = Number(b.dataset.trophy);
+  let timer = null;
+  let held = false;
+  const stop = () => {
+    clearTimeout(timer);
+    b.classList.remove("holding");
+  };
+  b.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    held = false;
+    stop();
+    b.classList.add("holding");
+    timer = setTimeout(() => {
+      held = true;
+      stop();
+      if (navigator.vibrate) navigator.vibrate(40);
+      changeWins(team, 1);
+    }, HOLD_MS);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((type) => b.addEventListener(type, stop));
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+  b.addEventListener("click", (e) => {
+    if (e.detail === 0) changeWins(team, 1); // teclado: Enter ou espaço
+    else if (!held) showToast("Segure o troféu para somar uma vitória");
+    held = false;
+  });
+});
 els.trophyMinus.forEach((b) => b.addEventListener("click", () => changeWins(Number(b.dataset.trophyMinus), -1)));
 els.truco.addEventListener("click", raiseHand);
 els.cancel.addEventListener("click", cancelHand);
@@ -291,11 +513,23 @@ els.dialog.addEventListener("close", () => {
   els.dialog.returnValue = "";
 });
 
+els.dealerBtn.addEventListener("click", showDealer);
+els.dealerClose.addEventListener("click", () => els.dealerDialog.close());
+els.dealerDialog.addEventListener("click", (e) => { if (e.target === els.dealerDialog) els.dealerDialog.close(); });
+els.countBtns.forEach((b) => b.addEventListener("click", () => setPlayerCount(Number(b.dataset.count))));
+
+els.logBtn.addEventListener("click", showLog);
+els.logClose.addEventListener("click", () => els.logDialog.close());
+// Tocar fora da folha também fecha.
+els.logDialog.addEventListener("click", (e) => { if (e.target === els.logDialog) els.logDialog.close(); });
+
 els.names.forEach((input, i) => {
   input.addEventListener("input", () => {
     state.names[i] = input.value;
     save();
     els.winNames[i].textContent = teamName(i);
+    els.runNames[i].textContent = teamName(i);
+    renderDealer();
   });
   input.addEventListener("focus", () => input.select());
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
@@ -410,6 +644,9 @@ els.install.addEventListener("click", async () => {
 });
 
 if (isIOS && !isInstalled()) els.install.hidden = false;
+
+// Placar salvo por uma versão antiga pode trazer um valor que não existe mais nesta situação.
+if (situation().kind !== "normal") state.hand = situation().base;
 
 buildTallies();
 render();

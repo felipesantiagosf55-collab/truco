@@ -70,17 +70,28 @@
           <span class="truco-label" id="trucoLabel">Truco!</span>
           <span class="suit suit-right" aria-hidden="true">♥</span>
         </button>
-        <button class="hand-cancel" id="cancelBtn" type="button" hidden>Voltar para 1</button>
       </div>
       <ol class="ladder" id="ladder" aria-hidden="true">
         <li data-v="1">1</li><li data-v="3">3</li><li data-v="6">6</li><li data-v="9">9</li><li data-v="12">12</li>
       </ol>
+      <div class="run-row">
+        <button class="run-btn" type="button" data-run="0" hidden>Correu<span class="run-name" id="runName0">Nós</span></button>
+        <button class="hand-cancel" id="cancelBtn" type="button" hidden>Voltar para 1</button>
+        <button class="dealer-btn" id="dealerBtn" type="button" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="10" height="14" rx="2" transform="rotate(-10 8 13)"/><path d="M13.5 5.5 18 6.7a2 2 0 0 1 1.4 2.4l-2.4 9a2 2 0 0 1-2 1.5"/></svg>
+          <span class="dealer-text">
+            <span class="dealer-label">Embaralha</span>
+            <span class="dealer-name" id="dealerName">Nós 1</span>
+          </span>
+        </button>
+        <button class="run-btn" type="button" data-run="1" hidden>Correu<span class="run-name" id="runName1">Eles</span></button>
+      </div>
     </section>
   </main>
 
   <footer class="trophies" aria-label="Vitórias">
     <div class="trophy-slot" data-team="0">
-      <button class="trophy" type="button" data-trophy="0" aria-label="Vitórias da equipe 1. Toque para adicionar uma.">
+      <button class="trophy" type="button" data-trophy="0" aria-label="Vitórias da equipe 1. Segure para adicionar uma.">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v3M8.5 20h7l-.8-3H9.3z"/></svg>
         <span class="trophy-count" id="wins0">0</span>
       </button>
@@ -88,10 +99,13 @@
       <span class="trophy-name" id="winsName0">Nós</span>
     </div>
 
-    <p class="series" id="series">Melhor de quantas quiserem</p>
+    <button class="series" id="logBtn" type="button" aria-haspopup="dialog">
+      <span id="series">Partida 1</span>
+      <span class="series-link">Histórico</span>
+    </button>
 
     <div class="trophy-slot" data-team="1">
-      <button class="trophy" type="button" data-trophy="1" aria-label="Vitórias da equipe 2. Toque para adicionar uma.">
+      <button class="trophy" type="button" data-trophy="1" aria-label="Vitórias da equipe 2. Segure para adicionar uma.">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v3M8.5 20h7l-.8-3H9.3z"/></svg>
         <span class="trophy-count" id="wins1">0</span>
       </button>
@@ -102,12 +116,35 @@
 
   <dialog class="win-dialog" id="winDialog" aria-labelledby="winTitle">
     <div class="win-card">
-      <span class="win-corner win-corner-top" aria-hidden="true">12<br>♣</span>
+      <span class="win-corner win-corner-top" aria-hidden="true"><span class="win-target">12</span><br>♣</span>
       <svg class="win-trophy" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v3M8.5 20h7l-.8-3H9.3z"/></svg>
       <h2 class="win-title" id="winTitle">Nós</h2>
       <p class="win-score" id="winScore">Fim de partida: 12 a 7</p>
       <button class="win-btn" id="nextGameBtn" type="button" autofocus>Nova partida</button>
-      <span class="win-corner win-corner-bottom" aria-hidden="true">12<br>♣</span>
+      <span class="win-corner win-corner-bottom" aria-hidden="true"><span class="win-target">12</span><br>♣</span>
+    </div>
+  </dialog>
+
+  <dialog class="log-dialog" id="dealerDialog" aria-labelledby="dealerTitle">
+    <div class="log-sheet">
+      <h2 class="log-title" id="dealerTitle">Quem embaralha</h2>
+      <p class="log-empty">Escreva os nomes na ordem da mesa: a vez passa a cada mão. Toque no ♣ para escolher quem embaralha agora.</p>
+      <div class="count-row" role="group" aria-label="Número de jogadores">
+        <button class="count-btn" type="button" data-count="2">2 jogadores</button>
+        <button class="count-btn" type="button" data-count="4">4</button>
+        <button class="count-btn" type="button" data-count="6">6</button>
+      </div>
+      <ol class="log-list seats" id="seats"></ol>
+      <button class="win-btn" id="dealerCloseBtn" type="button">Pronto</button>
+    </div>
+  </dialog>
+
+  <dialog class="log-dialog" id="logDialog" aria-labelledby="logTitle">
+    <div class="log-sheet">
+      <h2 class="log-title" id="logTitle">Histórico da partida 1</h2>
+      <p class="log-empty" id="logEmpty">Nenhum ponto marcado ainda. Os lances aparecem aqui conforme vocês jogam.</p>
+      <ol class="log-list" id="logList"></ol>
+      <button class="win-btn" id="logCloseBtn" type="button">Fechar</button>
     </div>
   </dialog>
 

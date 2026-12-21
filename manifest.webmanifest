@@ -18,8 +18,8 @@
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "screenshots": [
-    { "src": "docs/screenshots/placar.jpg", "sizes": "750x1624", "type": "image/jpeg", "form_factor": "narrow", "label": "Placar da partida com palitos e troféus" },
-    { "src": "docs/screenshots/truco.jpg", "sizes": "750x1624", "type": "image/jpeg", "form_factor": "narrow", "label": "Mão trucada valendo 6 pontos" },
-    { "src": "docs/screenshots/mao-de-onze.jpg", "sizes": "750x1624", "type": "image/jpeg", "form_factor": "narrow", "label": "Mão de onze sem truco" }
+    { "src": "docs/screenshots/placar.jpg", "sizes": "469x1015", "type": "image/jpeg", "form_factor": "narrow", "label": "Placar da partida com palitos e troféus" },
+    { "src": "docs/screenshots/truco.jpg", "sizes": "469x1015", "type": "image/jpeg", "form_factor": "narrow", "label": "Mão trucada valendo 6 pontos" },
+    { "src": "docs/screenshots/mao-de-onze.jpg", "sizes": "469x1015", "type": "image/jpeg", "form_factor": "narrow", "label": "Mão de onze sem truco" }
   ]
 }
