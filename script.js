@@ -48,13 +48,30 @@ const els = {
   logClose: $("logCloseBtn"),
   status: $("handStatus"),
   ladder: $("ladder"),
-  series: $("series"),
+  seriesBtn: $("seriesBtn"),
+  seriesLabel: $("seriesLabel"),
+  seriesLink: $("seriesLink"),
+  seriesPips: $("seriesPips"),
+  seriesDialog: $("seriesDialog"),
+  seriesHelp: $("seriesHelp"),
+  bestBtns: document.querySelectorAll("[data-best]"),
+  seriesScore: $("seriesScore"),
+  seriesNames: [$("seriesName0"), $("seriesName1")],
+  seriesResult: $("seriesResult"),
+  seriesRestart: $("seriesRestartBtn"),
+  seriesClose: $("seriesCloseBtn"),
   undo: $("undoBtn"),
   reset: $("resetBtn"),
+  resetDialog: $("resetDialog"),
+  resetMatch: $("resetMatchBtn"),
+  resetAll: $("resetAllBtn"),
+  resetClose: $("resetCloseBtn"),
   dialog: $("winDialog"),
   winTitle: $("winTitle"),
   winScore: $("winScore"),
+  winSeries: $("winSeries"),
   nextGame: $("nextGameBtn"),
+  voice: $("voiceBtn"),
   awake: $("awakeBtn"),
   install: $("installBtn"),
   toast: $("toast"),
@@ -69,6 +86,8 @@ const defaultState = () => ({
   pendingWin: null, // índice da equipe que fechou 12 e ainda não começou nova partida
   players: { count: 4, names: ["", "", "", "", "", ""] }, // na ordem da mesa, uma equipe de cada vez
   dealer: 0,        // lugar de quem embaralha esta mão
+  bestOf: 0,        // disputa em melhor de 3, 5 ou 7; 0 é jogo livre
+  series: [0, 0],   // partidas ganhas na disputa atual (os troféus contam todas)
   log: [],          // lances da partida atual: { team, points, what, scores }
 });
 
@@ -141,6 +160,18 @@ function playerName(seat) {
   return state.players.names[seat].trim() || defaultPlayerName(seat);
 }
 
+// Quantas partidas é preciso vencer para levar a disputa.
+function seriesNeed(bestOf = state.bestOf) {
+  return Math.ceil(bestOf / 2);
+}
+
+// Índice da equipe campeã da disputa, ou null se ainda não há.
+function champion() {
+  if (!state.bestOf) return null;
+  const i = state.series.findIndex((n) => n >= seriesNeed());
+  return i === -1 ? null : i;
+}
+
 /* ---------- Ações ---------- */
 
 function addPoints(team) {
@@ -171,9 +202,11 @@ function award(team, points, what) {
   state.hand = situation().base;
   state.dealer = (state.dealer + 1) % state.players.count;
   bump(team);
+  sayPoints(team, points);
 
   if (state.scores[team] >= TARGET) {
     state.wins[team] += 1;
+    if (state.bestOf) state.series[team] += 1;
     state.pendingWin = team;
     commit();
     showWin(team);
@@ -214,38 +247,102 @@ function changeWins(team, delta) {
   if (delta < 0 && state.wins[team] === 0) return;
   snapshot();
   state.wins[team] += delta;
+  if (state.bestOf) state.series[team] = Math.max(0, state.series[team] + delta);
   if (delta > 0) celebrateTrophy(team);
   commit();
+  if (champion() !== null) showWin(champion());
 }
 
-function startNextGame() {
-  if (state.pendingWin === null) return;
-  state.scores = [0, 0];
-  state.log = [];
-  state.hand = 1;
-  state.game += 1;
-  state.pendingWin = null;
-  commit();
-}
-
-function resetGame() {
-  if (!confirm("Zerar os pontos desta partida? Os troféus continuam.")) return;
+// Trocar o formato no meio mantém as partidas já ganhas; o jogo livre encerra a disputa.
+function setBestOf(bestOf) {
+  if (bestOf === state.bestOf) return;
   snapshot();
+  state.bestOf = bestOf;
+  if (!bestOf) state.series = [0, 0];
+  commit();
+}
+
+function restartSeries() {
+  snapshot();
+  state.series = [0, 0];
+  commit();
+}
+
+// Fecha a carta de vitória: começa outra partida e, se houve campeã, outra disputa.
+function startNextGame() {
+  const decided = champion() !== null;
+  if (state.pendingWin === null && !decided) return;
+  if (decided) state.series = [0, 0];
+  // Um troféu somado à mão pode fechar a disputa com uma partida em andamento: ela continua.
+  if (state.pendingWin !== null) {
+    clearMatch();
+    state.game += 1;
+  }
+  commit();
+}
+
+function clearMatch() {
   state.scores = [0, 0];
   state.log = [];
   state.hand = 1;
   state.pendingWin = null;
+}
+
+function resetMatch() {
+  snapshot();
+  clearMatch();
   commit();
+  els.resetDialog.close();
+  showToast("Partida zerada. Para voltar atrás, use Desfazer", 4000);
+}
+
+// Outra noite de jogo: ficam só os nomes, os jogadores, a vez de embaralhar e o formato da disputa.
+// O primeiro toque pede confirmação no próprio botão; o segundo zera.
+// Dois toques rápidos sem querer não valem como confirmação.
+let askedAt = 0;
+function resetAll() {
+  if (!els.resetAll.classList.contains("confirming")) {
+    askResetAll(true);
+    askedAt = Date.now();
+    return;
+  }
+  if (Date.now() - askedAt < 500) return;
+  snapshot();
+  clearMatch();
+  state.wins = [0, 0];
+  state.series = [0, 0];
+  state.game = 1;
+  commit();
+  els.resetDialog.close();
+  showToast("Troféus zerados. Para voltar atrás, use Desfazer", 4000);
+}
+
+function askResetAll(confirming) {
+  const [a, b] = state.wins;
+  els.resetAll.classList.toggle("confirming", confirming);
+  els.resetAll.textContent = !confirming ? "Zerar os troféus e a partida"
+    : a + b > 0 ? `Confirmar: apagar ${a + b} ${a + b === 1 ? "troféu" : "troféus"}`
+    : "Confirmar: zerar tudo";
+}
+
+function showReset() {
+  const matchClean = state.scores[0] + state.scores[1] === 0 && state.log.length === 0 && state.hand === 1;
+  const nightClean = state.wins[0] + state.wins[1] + state.series[0] + state.series[1] === 0 && state.game === 1;
+  els.resetMatch.disabled = matchClean;
+  els.resetAll.disabled = matchClean && nightClean;
+  askResetAll(false);
+  els.resetDialog.showModal();
 }
 
 function undo() {
   const prev = history.pop();
   if (!prev) return;
+  hush();
   // Nomes e jogadores não fazem parte do desfazer: ficam como estão agora.
   const { names, players } = state;
   state = { ...defaultState(), ...JSON.parse(prev), names, players };
   state.dealer %= players.count;
-  if (els.dialog.open && state.pendingWin === null) els.dialog.close("undo");
+  if (els.dialog.open && state.pendingWin === null && champion() === null) els.dialog.close("undo");
   commit();
 }
 
@@ -287,11 +384,66 @@ function celebrateTrophy(team) {
 
 function showWin(team) {
   const other = team === 0 ? 1 : 0;
+  const isChampion = champion() === team;
+  const result = `${state.series[team]} a ${state.series[other]}`;
   els.winTitle.textContent = teamName(team);
+  // Palavra comprida encolhe para não quebrar no meio.
+  els.winTitle.classList.toggle("is-long", teamName(team).split(/\s+/).some((w) => w.length > 8));
+  els.winScore.hidden = state.pendingWin === null;
   els.winScore.textContent = `Fim de partida: ${state.scores[team]} a ${state.scores[other]}`;
+  els.winSeries.hidden = !state.bestOf;
+  els.winSeries.textContent = isChampion
+    ? `Equipe campeã da melhor\u00a0de\u00a0${state.bestOf}, por ${result}`
+    : `Melhor de ${state.bestOf}: ${seriesStanding()}`;
+  els.nextGame.textContent = isChampion ? "Nova disputa" : "Nova partida";
+  els.dialog.classList.toggle("is-champion", isChampion);
   celebrateTrophy(team);
-  if (navigator.vibrate) navigator.vibrate([60, 40, 120]);
+  if (navigator.vibrate) navigator.vibrate(isChampion ? [80, 50, 80, 50, 260] : [60, 40, 120]);
   els.dialog.showModal();
+}
+
+// "Nós na frente, 2 a 1" ou "empate em 1 a 1"
+function seriesStanding() {
+  const [a, b] = state.series;
+  if (a === b) return `empate em ${a} a ${b}`;
+  return `${teamName(a > b ? 0 : 1)} na frente, ${Math.max(a, b)} a ${Math.min(a, b)}`;
+}
+
+function renderSeries() {
+  const { bestOf, series } = state;
+  const need = seriesNeed();
+  els.seriesLabel.textContent = bestOf ? `Melhor de ${bestOf}` : `Partida ${state.game}`;
+  els.seriesLink.hidden = bestOf > 0;
+  els.seriesPips.hidden = !bestOf;
+  // As marcas enchem de fora para dentro, cada equipe do seu lado.
+  els.seriesPips.replaceChildren(...[0, 1].map((team) => {
+    const group = document.createElement("span");
+    group.className = "pip-group";
+    for (let i = 0; i < need; i++) {
+      const pip = document.createElement("span");
+      pip.className = "pip";
+      pip.classList.toggle("won", i < series[team]);
+      group.appendChild(pip);
+    }
+    return group;
+  }));
+  els.seriesBtn.setAttribute("aria-label", bestOf
+    ? `Disputa em melhor de ${bestOf}: ${teamName(0)} ${series[0]}, ${teamName(1)} ${series[1]}. Toque para mudar.`
+    : `Partida ${state.game}. Toque para criar uma disputa.`);
+
+  els.seriesHelp.textContent = bestOf
+    ? `A primeira equipe a vencer ${need} partidas é a campeã. A partida atual já conta.`
+    : "Escolha quantas partidas valem a disputa. No jogo livre, só os troféus contam.";
+  els.bestBtns.forEach((b) => {
+    const value = Number(b.dataset.best);
+    b.setAttribute("aria-pressed", String(value === bestOf));
+    // Formato que as partidas já ganhas decidiriam na hora não pode ser escolhido.
+    b.disabled = value > 0 && Math.max(...series) >= seriesNeed(value);
+  });
+  els.seriesScore.hidden = !bestOf;
+  els.seriesNames.forEach((el, i) => { el.textContent = teamName(i); });
+  els.seriesResult.textContent = `${series[0]} a ${series[1]}`;
+  els.seriesRestart.disabled = series[0] + series[1] === 0;
 }
 
 function buildSeats() {
@@ -463,7 +615,7 @@ function render() {
     li.classList.toggle("passed", v < state.hand);
   });
 
-  els.series.textContent = `Partida ${state.game}`;
+  renderSeries();
   els.undo.disabled = history.length === 0;
 }
 
@@ -506,7 +658,11 @@ els.trophyMinus.forEach((b) => b.addEventListener("click", () => changeWins(Numb
 els.truco.addEventListener("click", raiseHand);
 els.cancel.addEventListener("click", cancelHand);
 els.undo.addEventListener("click", undo);
-els.reset.addEventListener("click", resetGame);
+els.reset.addEventListener("click", showReset);
+els.resetMatch.addEventListener("click", resetMatch);
+els.resetAll.addEventListener("click", resetAll);
+els.resetClose.addEventListener("click", () => els.resetDialog.close());
+els.resetDialog.addEventListener("click", (e) => { if (e.target === els.resetDialog) els.resetDialog.close(); });
 els.nextGame.addEventListener("click", () => { startNextGame(); els.dialog.close("next"); });
 els.dialog.addEventListener("close", () => {
   if (els.dialog.returnValue !== "undo") startNextGame();
@@ -517,6 +673,12 @@ els.dealerBtn.addEventListener("click", showDealer);
 els.dealerClose.addEventListener("click", () => els.dealerDialog.close());
 els.dealerDialog.addEventListener("click", (e) => { if (e.target === els.dealerDialog) els.dealerDialog.close(); });
 els.countBtns.forEach((b) => b.addEventListener("click", () => setPlayerCount(Number(b.dataset.count))));
+
+els.seriesBtn.addEventListener("click", () => els.seriesDialog.showModal());
+els.seriesClose.addEventListener("click", () => els.seriesDialog.close());
+els.seriesDialog.addEventListener("click", (e) => { if (e.target === els.seriesDialog) els.seriesDialog.close(); });
+els.bestBtns.forEach((b) => b.addEventListener("click", () => setBestOf(Number(b.dataset.best))));
+els.seriesRestart.addEventListener("click", restartSeries);
 
 els.logBtn.addEventListener("click", showLog);
 els.logClose.addEventListener("click", () => els.logDialog.close());
@@ -530,6 +692,7 @@ els.names.forEach((input, i) => {
     els.winNames[i].textContent = teamName(i);
     els.runNames[i].textContent = teamName(i);
     renderDealer();
+    renderSeries();
   });
   input.addEventListener("focus", () => input.select());
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
@@ -538,6 +701,78 @@ els.names.forEach((input, i) => {
     commit();
   });
 });
+
+/* ---------- Voz (Web Speech) ---------- */
+// Fala os pontos marcados com a voz em português do próprio aparelho.
+
+const VOICE_KEY = "marcador-truco-voz";
+const NUMBER_WORDS = { 1: "um", 3: "três", 6: "seis", 9: "nove", 12: "doze" };
+const voiceSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+let voiceOn = localStorage.getItem(VOICE_KEY) === "1";
+let speech = null; // guardada para o navegador não descartar a fala no meio
+let speechTimer;
+
+// Prefere português do Brasil e, entre essas, uma voz que funcione sem internet.
+// Sem conexão, só servem as instaladas no aparelho, mesmo que sejam de Portugal.
+function pickVoice() {
+  const lang = (v) => v.lang.replace("_", "-").toLowerCase(); // o Android usa pt_BR
+  const all = speechSynthesis.getVoices()
+    .filter((v) => lang(v).startsWith("pt") && (navigator.onLine || v.localService));
+  const br = all.filter((v) => lang(v) === "pt-br");
+  const list = br.length ? br : all;
+  return list.find((v) => v.localService) || list[0] || null;
+}
+
+function hush() {
+  if (!voiceSupported) return;
+  clearTimeout(speechTimer);
+  speechSynthesis.cancel();
+}
+
+function say(text) {
+  if (!voiceSupported || !voiceOn) return;
+  const busy = speechSynthesis.speaking || speechSynthesis.pending;
+  hush();
+  const start = () => {
+    speech = new SpeechSynthesisUtterance(text);
+    speech.lang = "pt-BR";
+    const voice = pickVoice();
+    if (voice) speech.voice = voice;
+    speechSynthesis.speak(speech);
+  };
+  // Logo depois de cortar uma fala, alguns navegadores engolem a seguinte: espera um instante.
+  if (busy) speechTimer = setTimeout(start, 80);
+  else start();
+}
+
+function sayPoints(team, points) {
+  say(`Mais ${NUMBER_WORDS[points] || points} ${points === 1 ? "ponto" : "pontos"} para ${teamName(team)}`);
+}
+
+function renderVoice() {
+  els.voice.hidden = !voiceSupported;
+  els.voice.setAttribute("aria-pressed", String(voiceOn));
+  els.voice.title = voiceOn ? "Voz: ligada" : "Voz: desligada";
+}
+
+els.voice.addEventListener("click", () => {
+  voiceOn = !voiceOn;
+  localStorage.setItem(VOICE_KEY, voiceOn ? "1" : "0");
+  renderVoice();
+  if (!voiceOn) {
+    hush();
+    showToast("Voz desligada");
+    return;
+  }
+  say("Voz ligada"); // serve de teste de volume
+  const missing = speechSynthesis.getVoices().length > 0 && !pickVoice();
+  showToast(missing
+    ? "Este aparelho não tem voz em português. Instale uma nas configurações de voz do sistema"
+    : "Voz ligada: os pontos marcados serão falados", missing ? 5000 : undefined);
+});
+
+// Em vários navegadores a lista de vozes só carrega depois do primeiro pedido.
+if (voiceSupported) speechSynthesis.getVoices();
 
 /* ---------- Tela sempre acesa (Screen Wake Lock) ---------- */
 // Impede que o celular escureça ou apague a tela durante o jogo.
@@ -650,6 +885,7 @@ if (situation().kind !== "normal") state.hand = situation().base;
 
 buildTallies();
 render();
+renderVoice();
 renderAwake();
 requestWake();
-if (state.pendingWin !== null) showWin(state.pendingWin);
+if (state.pendingWin !== null || champion() !== null) showWin(state.pendingWin ?? champion());

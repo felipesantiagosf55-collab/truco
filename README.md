@@ -19,8 +19,10 @@ O visual é o de uma mesa de bar: feltro verde, o placar em cartas de baralho e 
 - [As regras que o placar segue](#as-regras-que-o-placar-segue)
 - [Mão de onze e mão de ferro](#mão-de-onze-e-mão-de-ferro)
 - [Vitórias e troféus](#vitórias-e-troféus)
+- [Disputa em melhor de 3, 5 ou 7](#disputa-em-melhor-de-3-5-ou-7)
 - [Quem embaralha](#quem-embaralha)
 - [Histórico da partida](#histórico-da-partida)
+- [Voz](#voz)
 - [Desfazer, zerar e salvamento](#desfazer-zerar-e-salvamento)
 - [Usando no celular](#usando-no-celular)
 - [Instalar como app](#instalar-como-app)
@@ -66,11 +68,13 @@ Depois acesse `http://localhost:5173` no computador, ou `http://IP-DO-SEU-PC:517
 | **Voltar para 1** | Aparece quando a mão está trucada. Cancela o truco se alguém tocou sem querer. |
 | **Embaralha** | Mostra de quem é a vez de embaralhar. Toque para escrever os nomes ou mudar a vez. Some enquanto a mão está trucada. |
 | **Troféus** (rodapé) | Quantas partidas cada equipe já ganhou. Segure para somar uma à mão. |
-| **Partida N / Histórico** (rodapé) | Número da partida atual. Toque para ver a lista de lances. |
+| **Partida N / Disputa** (rodapé) | Toque para criar uma disputa em melhor de 3, 5 ou 7. Com a disputa ligada, mostra o formato e uma marca dourada para cada partida ganha. |
+| **Histórico** (rodapé) | Toque para ver a lista de lances da partida atual. |
 | **⬇ (topo, dourado)** | Instala o site como app no celular. Só aparece quando dá para instalar (veja [Instalar como app](#instalar-como-app)). |
+| **Alto-falante (topo)** | Liga ou desliga a **voz** que fala os pontos marcados. Vem desligada (veja [Voz](#voz)). |
 | **☀ (topo)** | Liga ou desliga a **tela sempre acesa**. Dourado: a tela não escurece. Riscado: a tela apaga normalmente. |
 | **↶ (topo)** | Desfaz a última ação, mesmo depois de fechar e abrir o app. |
-| **⟳ (topo)** | Zera os pontos da partida atual (pede confirmação). |
+| **⟳ (topo)** | Abre a tela **Zerar**: só a partida atual, ou também os troféus para começar outra noite. |
 
 ### Fluxo de uma mão
 
@@ -149,6 +153,32 @@ O placar reconhece essas duas situações sozinho e muda o botão de truco.
 
 ---
 
+## Disputa em melhor de 3, 5 ou 7
+
+<p align="center">
+  <img src="docs/screenshots/disputa.jpg" alt="Tela Disputa: melhor de 5 escolhida, Nós 2 a 1 Eles" width="260">
+  &nbsp;
+  <img src="docs/screenshots/campea.jpg" alt="Carta dourada: Nós, equipe campeã da melhor de 5, por 3 a 1" width="260">
+</p>
+
+Toque em **Disputa**, no meio do rodapé, para escolher quantas partidas valem. A primeira equipe a vencer a maioria é a campeã:
+
+| Formato | Partidas para ser campeã |
+|---|---|
+| Melhor de 3 | 2 |
+| Melhor de 5 | 3 |
+| Melhor de 7 | 4 |
+
+- A partida que já está em andamento conta para a disputa.
+- As marcas no rodapé ficam douradas a cada partida ganha, uma equipe de cada lado.
+- Quando a disputa acaba, aparece uma **carta dourada** com a equipe campeã. **Nova disputa** recomeça do 0 a 0 no mesmo formato.
+- Os **troféus são separados**: continuam somando todas as partidas e não zeram com a disputa.
+- Somar ou tirar um troféu à mão também muda a contagem da disputa.
+- Dá para trocar o formato no meio sem perder as partidas já ganhas. Um formato que já estaria decidido fica bloqueado: com 2 vitórias, não dá para voltar para melhor de 3.
+- **Recomeçar do 0 a 0** zera só a disputa, e **Livre** encerra a disputa. **Desfazer** vale para os dois.
+
+---
+
 ## Quem embaralha
 
 <p align="center">
@@ -178,12 +208,30 @@ A lista mostra só a partida atual: ela recomeça em **Nova partida** e ao **zer
 
 ---
 
+## Voz
+
+Toque no **alto-falante**, no topo, para o app falar cada ponto marcado: "Mais um ponto para Nós", "Mais três pontos para Eles". Ao ligar, ele diz "Voz ligada", o que já serve para acertar o volume.
+
+- Fala em todo ponto ganho, inclusive quando alguém corre. O `−1`, o truco e os troféus não têm fala.
+- Em toques seguidos, a fala anterior é cortada e vale a mais recente. **Desfazer** também corta a fala.
+- **Vem desligada.** A escolha fica salva no aparelho.
+- **A voz é a do próprio aparelho** ([Web Speech API](https://developer.mozilla.org/pt-BR/docs/Web/API/Web_Speech_API)), por isso muda de um celular para outro. O app prefere uma voz do Brasil; se não houver, usa a de Portugal.
+- Algumas vozes, como as brasileiras do Chrome e do Edge no computador, precisam de internet. Sem conexão, o app usa uma voz em português instalada no aparelho, se houver.
+
+---
+
 ## Desfazer, zerar e salvamento
 
+<p align="center">
+  <img src="docs/screenshots/zerar.jpg" alt="Tela Zerar, com as opções Zerar esta partida e Zerar os troféus e a partida" width="260">
+</p>
+
 - **Desfazer (↶)** volta pontos, truco, corridas e troféus. Guarda até 100 passos, e eles continuam lá depois de recarregar a página. Se você desfizer o ponto que fechou a partida, o troféu também é retirado. Os nomes das equipes não mudam ao desfazer.
-- **Zerar (⟳)** limpa os pontos e o histórico da partida atual. Os troféus continuam.
+- **Zerar (⟳)** tem duas opções, e o **Desfazer** traz tudo de volta nas duas:
+  - **Zerar esta partida** limpa os pontos e o histórico da partida atual. Os troféus e a disputa continuam.
+  - **Zerar os troféus e a partida** serve para começar outra noite: zera também os troféus e a contagem da disputa, e volta para a Partida 1. É preciso tocar duas vezes, a segunda para confirmar. Ficam os nomes, os jogadores, a vez de embaralhar e o formato da disputa.
 - **Tudo é salvo no navegador** (`localStorage`). Se a página fechar ou o celular travar, o placar, os nomes e os troféus voltam iguais ao abrir de novo.
-- Para apagar tudo, inclusive os troféus, limpe os dados do site no navegador.
+- Para apagar tudo, inclusive os nomes, limpe os dados do site no navegador.
 
 ---
 
@@ -253,7 +301,7 @@ O iPhone não tem instalação automática; ela é feita pelo menu de compartilh
 truco/
 ├── index.html            # Estrutura da página
 ├── style.css             # Visual: feltro, cartas, palitos, troféus
-├── script.js             # Regras, pontuação, troféus, desfazer, salvamento, tela acesa e instalação
+├── script.js             # Regras, pontuação, troféus, desfazer, salvamento, voz, tela acesa e instalação
 ├── manifest.webmanifest  # Dados do app instalável (nome, cores, ícones)
 ├── sw.js                 # Service worker: guarda o app para funcionar sem internet
 ├── icons/                # Ícones do app e favicon
@@ -283,6 +331,8 @@ Todo o estado do jogo fica em um único objeto em `script.js`:
     names: ["", "", "", "", "", ""]
   },
   dealer: 0,               // lugar de quem embaralha esta mão
+  bestOf: 0,               // disputa: 3, 5 ou 7; 0 é jogo livre
+  series: [0, 0],          // partidas ganhas na disputa atual
   log: []                  // lances da partida: { team, points, what, scores }
 }
 ```
@@ -297,6 +347,8 @@ O ciclo é sempre o mesmo:
 A função `situation()` olha o placar e diz se é uma mão **normal**, de **onze** ou de **ferro**, e qual o valor base da mão em cada caso. Depois de cada ponto marcado, a mão volta para esse valor base: 1 na mão normal, 3 na mão de onze e 1 na mão de ferro.
 
 Todo ponto ganho passa por `award()`: `addPoints()` dá o valor da mão, e `runAway()` dá o valor anterior ao pedido quando alguém corre. É ali também que a vez de embaralhar passa para o próximo.
+
+A função `champion()` compara `series` com o número de vitórias que o formato exige e diz se já há equipe campeã. `showWin()` usa isso para escolher entre a carta de partida e a carta dourada.
 
 Para mudar a pontuação máxima, altere a constante `TARGET` no topo de `script.js`. Com `TARGET = 24`, por exemplo, os palitos ganham uma segunda fileira e a mão de onze vira "Mão de 23". O valor de uma mão continua indo até 12 (`MAX_HAND`).
 

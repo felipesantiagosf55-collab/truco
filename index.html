@@ -25,13 +25,16 @@
       <button class="icon-btn install-btn" id="installBtn" type="button" aria-label="Instalar o app no celular" title="Instalar app" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
       </button>
+      <button class="icon-btn voice-btn" id="voiceBtn" type="button" aria-pressed="false" aria-label="Falar os pontos marcados" title="Voz" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path class="voice-waves" d="M15 9a4.2 4.2 0 0 1 0 6M18 6a8.5 8.5 0 0 1 0 12"/><path class="voice-mute" d="m15.5 9.5 5 5M20.5 9.5l-5 5"/></svg>
+      </button>
       <button class="icon-btn awake-btn" id="awakeBtn" type="button" aria-pressed="true" aria-label="Manter a tela acesa" title="Tela sempre acesa" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/><path class="awake-slash" d="M3 3l18 18"/></svg>
       </button>
       <button class="icon-btn" id="undoBtn" type="button" aria-label="Desfazer última jogada" title="Desfazer">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
       </button>
-      <button class="icon-btn" id="resetBtn" type="button" aria-label="Zerar placar da partida" title="Zerar partida">
+      <button class="icon-btn" id="resetBtn" type="button" aria-haspopup="dialog" aria-label="Zerar a partida ou os troféus" title="Zerar">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
       </button>
     </div>
@@ -99,10 +102,16 @@
       <span class="trophy-name" id="winsName0">Nós</span>
     </div>
 
-    <button class="series" id="logBtn" type="button" aria-haspopup="dialog">
-      <span id="series">Partida 1</span>
-      <span class="series-link">Histórico</span>
-    </button>
+    <div class="footer-mid">
+      <button class="series" id="seriesBtn" type="button" aria-haspopup="dialog">
+        <span id="seriesLabel">Partida 1</span>
+        <span class="series-link" id="seriesLink">Disputa</span>
+        <span class="pips" id="seriesPips" hidden></span>
+      </button>
+      <button class="series" id="logBtn" type="button" aria-haspopup="dialog">
+        <span class="series-link">Histórico</span>
+      </button>
+    </div>
 
     <div class="trophy-slot" data-team="1">
       <button class="trophy" type="button" data-trophy="1" aria-label="Vitórias da equipe 2. Segure para adicionar uma.">
@@ -120,6 +129,7 @@
       <svg class="win-trophy" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4v1.5A3.5 3.5 0 0 0 7.5 11M17 6h3v1.5a3.5 3.5 0 0 1-3.5 3.5"/><path d="M12 14v3M8.5 20h7l-.8-3H9.3z"/></svg>
       <h2 class="win-title" id="winTitle">Nós</h2>
       <p class="win-score" id="winScore">Fim de partida: 12 a 7</p>
+      <p class="win-series" id="winSeries" hidden></p>
       <button class="win-btn" id="nextGameBtn" type="button" autofocus>Nova partida</button>
       <span class="win-corner win-corner-bottom" aria-hidden="true"><span class="win-target">12</span><br>♣</span>
     </div>
@@ -136,6 +146,41 @@
       </div>
       <ol class="log-list seats" id="seats"></ol>
       <button class="win-btn" id="dealerCloseBtn" type="button">Pronto</button>
+    </div>
+  </dialog>
+
+  <dialog class="log-dialog" id="seriesDialog" aria-labelledby="seriesTitle">
+    <div class="log-sheet">
+      <h2 class="log-title" id="seriesTitle">Disputa</h2>
+      <p class="log-empty" id="seriesHelp"></p>
+      <div class="count-row" role="group" aria-label="Formato da disputa">
+        <button class="count-btn" type="button" data-best="0">Livre</button>
+        <button class="count-btn" type="button" data-best="3">Melhor de 3</button>
+        <button class="count-btn" type="button" data-best="5" aria-label="Melhor de 5">5</button>
+        <button class="count-btn" type="button" data-best="7" aria-label="Melhor de 7">7</button>
+      </div>
+      <div class="series-score" id="seriesScore" hidden>
+        <span class="series-team" id="seriesName0">Nós</span>
+        <span class="series-result" id="seriesResult">0 a 0</span>
+        <span class="series-team" id="seriesName1">Eles</span>
+        <button class="series-restart" id="seriesRestartBtn" type="button">Recomeçar do 0 a 0</button>
+      </div>
+      <button class="win-btn" id="seriesCloseBtn" type="button">Pronto</button>
+    </div>
+  </dialog>
+
+  <dialog class="log-dialog" id="resetDialog" aria-labelledby="resetTitle">
+    <div class="log-sheet">
+      <h2 class="log-title" id="resetTitle">Zerar</h2>
+      <div class="reset-option">
+        <p class="reset-help" id="resetMatchHelp">Os pontos e o histórico desta partida voltam a zero. Os troféus e a disputa continuam.</p>
+        <button class="reset-choice" id="resetMatchBtn" type="button" aria-describedby="resetMatchHelp">Zerar esta partida</button>
+      </div>
+      <div class="reset-option">
+        <p class="reset-help" id="resetAllHelp">Para começar outra noite: zera também os troféus e a disputa. Os nomes e os jogadores continuam.</p>
+        <button class="reset-choice" id="resetAllBtn" type="button" aria-describedby="resetAllHelp">Zerar os troféus e a partida</button>
+      </div>
+      <button class="win-btn" id="resetCloseBtn" type="button" autofocus>Cancelar</button>
     </div>
   </dialog>
 

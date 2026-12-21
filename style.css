@@ -115,6 +115,12 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .awake-btn .awake-slash { display: none; }
 .awake-btn[aria-pressed="false"] .awake-slash { display: inline; }
 
+/* Voz: dourado com ondas quando ligada, um x quando desligada */
+.voice-btn[aria-pressed="true"] { color: var(--gold); }
+.voice-btn[aria-pressed="false"] { color: var(--chalk); }
+.voice-btn[aria-pressed="true"] .voice-mute,
+.voice-btn[aria-pressed="false"] .voice-waves { display: none; }
+
 .toast {
   position: fixed;
   left: 50%;
@@ -620,10 +626,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .trophy-slot[data-team="1"] .trophy-minus { grid-row: 1; }
 .trophy-slot[data-team="1"] .trophy-name { grid-row: 2; }
 
+.footer-mid { display: grid; justify-items: center; }
+
 .series {
   display: grid;
+  justify-items: center;
   gap: 2px;
-  min-height: 44px;
+  min-height: 34px;
   align-content: center;
   padding: 4px 6px;
   background: transparent;
@@ -639,6 +648,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
   text-decoration: underline;
   text-underline-offset: 4px;
 }
+
+/* Partidas ganhas na disputa: uma marca para cada vitória necessária */
+.pips { display: flex; gap: 12px; padding: 4px 0 2px; }
+.pip-group { display: flex; gap: 4px; }
+.pip-group:last-child { flex-direction: row-reverse; }
+.pip {
+  width: 9px;
+  height: 9px;
+  border: 2px solid rgba(251, 250, 246, 0.45);
+  border-radius: 50%;
+}
+.pip.won { background: var(--gold); border-color: var(--gold); }
 
 /* ---------- Histórico da partida ---------- */
 
@@ -713,6 +734,35 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .count-btn[aria-pressed="true"] { color: var(--card); background: var(--felt); border-color: var(--felt); }
 
+.count-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* ---------- Disputa ---------- */
+
+.series-score {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+  padding: 14px 0 4px;
+}
+.series-team { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 800; }
+.series-team:first-child { text-align: right; }
+.series-result { font-family: var(--display); font-size: 1.9rem; line-height: 1.1; color: var(--felt); }
+.series-restart {
+  grid-column: 1 / -1;
+  justify-self: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: #4b554f;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.series-restart:disabled { visibility: hidden; }
+
 .seats li {
   grid-template-columns: 44px minmax(0, 1fr) minmax(0, auto);
   grid-template-areas: none;
@@ -748,6 +798,25 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .seat-name:focus { outline: none; border-bottom-color: var(--felt); }
 .seat-team { max-width: 110px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.9rem; color: #4b554f; }
 
+/* ---------- Zerar ---------- */
+
+.reset-option { padding: 14px 0 18px; border-top: 1px solid #dcd8cb; }
+.log-title + .reset-option { padding-top: 0; border-top: 0; }
+.reset-help { margin: 0 0 10px; line-height: 1.45; color: #4b554f; }
+.reset-choice {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 16px;
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: var(--copas);
+  background: transparent;
+  border: 2px solid currentColor;
+  border-radius: 12px;
+}
+.reset-choice.confirming { color: var(--card); background: var(--copas); border-color: var(--copas); }
+.reset-choice:disabled { color: #6b746e; opacity: 0.6; cursor: default; }
+
 /* ---------- Vitória ---------- */
 
 .win-dialog {
@@ -764,6 +833,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .win-card {
   position: relative;
+  z-index: 1;
   width: min(84vw, 320px);
   aspect-ratio: 5 / 7;
   display: flex;
@@ -813,12 +883,38 @@ button { font: inherit; color: inherit; cursor: pointer; }
   overflow-wrap: anywhere;
 }
 
+.win-title.is-long { font-size: 1.65rem; }
+
 .win-score {
   margin: 0;
   font-weight: 600;
   font-size: 1.1rem;
   color: #4b554f;
 }
+
+.win-series { margin: 0; font-weight: 600; line-height: 1.35; color: #4b554f; overflow-wrap: anywhere; }
+
+/* Campeã da disputa: a carta vira dourada e abre um leque de três, a mão do truco */
+.win-dialog::before,
+.win-dialog::after {
+  content: none;
+  position: absolute;
+  inset: 0;
+  background: var(--card);
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  transform-origin: 50% 110%;
+}
+.win-dialog.is-champion::before { content: ""; transform: rotate(-9deg); }
+.win-dialog.is-champion::after { content: ""; transform: rotate(9deg); }
+.win-dialog.is-champion[open]::before { animation: fan-left 700ms cubic-bezier(.2, 1.2, .4, 1); }
+.win-dialog.is-champion[open]::after { animation: fan-right 700ms cubic-bezier(.2, 1.2, .4, 1); }
+@keyframes fan-left { 0%, 45% { transform: none; opacity: 0; } }
+@keyframes fan-right { 0%, 45% { transform: none; opacity: 0; } }
+.is-champion .win-card { width: min(72vw, 300px); padding: 32px 20px; background: linear-gradient(170deg, #f6cf62, var(--gold) 60%); }
+.is-champion .win-trophy { width: 96px; height: 96px; fill: var(--card); stroke: #3b2a06; }
+.is-champion .win-score { color: #3b2a06; font-size: 1rem; }
+.is-champion .win-series { color: var(--ink); font-weight: 800; font-size: 1.1rem; }
 
 .win-btn {
   margin-top: 10px;
@@ -849,7 +945,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .add-btn { height: 56px; }
 }
 
+/* Cinco botões no topo, quando o de instalar aparece */
+@media (max-width: 420px) {
+  .topbar-actions { gap: 0; }
+}
+
 @media (max-width: 360px) {
+  .brand-suit { display: none; }
   .trophy-name { display: none; }
   .series { font-size: 0.8rem; }
 }
